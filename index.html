@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+<title>Bitácora — Organizador para estudiantes</title>
+<style>
+  :root {
+    --paper: #FBFAF6;
+    --ink: #232A31;
+    --ink-soft: #5B6570;
+    --muted: #8A8578;
+    --line: #E4E0D5;
+    --line-soft: #EDEAE0;
+    --pine: #3D6E63;
+    --pine-light: #E7EFEC;
+    --brick: #C1543C;
+    --mustard: #C99A3C;
+    --olive: #5B8A73;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--paper); }
+  body {
+    font-family: -apple-system, "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink);
+    -webkit-text-size-adjust: 100%;
+  }
+  .serif { font-family: Georgia, "Times New Roman", serif; }
+  .mono { font-family: "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace; }
+  button, input, textarea, select { font-family: inherit; }
+  button { cursor: pointer; }
+  ::selection { background: var(--pine); color: #fff; }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 32px 18px 80px; }
+
+  header.top {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    margin-bottom: 32px; flex-wrap: wrap; gap: 16px;
+  }
+  .eyebrow { font-size: 12px; letter-spacing: 0.1em; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; }
+  h1.title { font-weight: 700; font-size: clamp(30px, 5vw, 46px); margin: 0; letter-spacing: -0.01em; }
+  .subtitle { color: var(--ink-soft); margin-top: 6px; font-size: 15px; }
+
+  .stat-row { display: flex; gap: 10px; }
+  .stat-card {
+    background: #fff; border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px 14px; display: flex; align-items: center; gap: 8px; min-width: 96px;
+  }
+  .stat-num { font-weight: 700; font-size: 18px; line-height: 1; }
+  .stat-label { font-size: 11px; color: var(--muted); }
+
+  .grid { display: grid; grid-template-columns: 1fr 270px; gap: 26px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+
+  .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; margin-bottom: -1px; }
+  .tab {
+    border: none; border-radius: 10px 10px 0 0; padding: 10px 16px;
+    font-size: 13.5px; font-weight: 600; white-space: nowrap; position: relative; top: 3px;
+    transition: transform .15s ease;
+  }
+  .tab:active { transform: translateY(-1px); }
+  .tab.active { top: 0; color: #fff; }
+
+  .panel {
+    background: #fff; border: 1px solid var(--line); border-radius: 2px 12px 12px 12px;
+    padding: 18px; min-height: 280px;
+  }
+  .empty { text-align: center; padding: 44px 16px; color: var(--muted); font-size: 14px; }
+
+  .task {
+    background: repeating-linear-gradient(#fff, #fff 26px, var(--line-soft) 27px);
+    background-color: #fff;
+    border: 1px solid var(--line-soft); border-radius: 8px; padding: 13px 14px;
+    display: flex; align-items: flex-start; gap: 12px; position: relative;
+    margin-bottom: 10px;
+  }
+  .task.done { opacity: 0.55; }
+  .checkbox {
+    width: 22px; height: 22px; border-radius: 6px; border: 2px solid #C7C2B4;
+    flex-shrink: 0; margin-top: 2px; display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 13px; font-weight: 700; background: transparent; padding: 0;
+  }
+  .checkbox.checked { background: var(--pine); border-color: var(--pine); }
+  .task-body { flex: 1; min-width: 0; }
+  .task-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .task-title { font-weight: 600; font-size: 15px; }
+  .task-title.done { text-decoration: line-through; }
+  .subject-chip { font-size: 11px; padding: 2px 7px; border-radius: 5px; font-weight: 600; }
+  .task-notes { margin: 4px 0 0; font-size: 13px; color: var(--ink-soft); }
+  .task-meta { display: flex; gap: 12px; margin-top: 6px; align-items: center; flex-wrap: wrap; }
+  .due-badge { font-size: 12px; color: var(--muted); }
+  .due-badge.overdue { color: var(--brick); font-weight: 700; }
+  .priority-badge { font-size: 12px; font-weight: 600; }
+  .del-btn { background: none; border: none; color: #C7C2B4; padding: 4px; flex-shrink: 0; }
+  .stamp {
+    position: absolute; top: 6px; right: 10px; border: 2px solid var(--brick); color: var(--brick);
+    border-radius: 6px; padding: 2px 9px; font-weight: 700; font-size: 11px; letter-spacing: 0.05em;
+    transform: rotate(-12deg); background: rgba(255,255,255,0.92);
+    animation: stampIn .45s cubic-bezier(.2,.8,.3,1);
+  }
+  @keyframes stampIn {
+    0% { opacity: 0; transform: scale(2) rotate(-18deg); }
+    60% { opacity: 1; transform: scale(0.92) rotate(-14deg); }
+    100% { opacity: 1; transform: scale(1) rotate(-12deg); }
+  }
+
+  .add-btn {
+    margin-top: 14px; background: var(--ink); color: #fff; border: none; border-radius: 10px;
+    padding: 12px 18px; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px;
+  }
+
+  .side { display: flex; flex-direction: column; gap: 18px; }
+  .side-card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .side-head { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; color: var(--ink-soft); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+  .week-row { display: flex; justify-content: space-between; }
+  .week-day { text-align: center; flex: 1; }
+  .week-day-label { font-size: 10px; color: var(--muted); margin-bottom: 4px; }
+  .week-day-num {
+    width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    margin: 0 auto; font-size: 12px; font-weight: 600;
+  }
+  .week-day-num.today { background: var(--ink); color: #fff; }
+  .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--brick); margin: 4px auto 0; }
+
+  .dark-card { background: var(--ink); color: #fff; border-radius: 12px; padding: 16px; }
+  .dark-label { font-size: 12px; color: #B8BEC4; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; margin-bottom: 6px; }
+  .dark-num { font-size: 30px; font-weight: 700; line-height: 1; }
+  .dark-sub { font-size: 13px; color: #B8BEC4; margin-top: 4px; }
+
+  .hint-card { background: var(--pine-light); border-radius: 12px; padding: 16px; font-size: 13px; color: var(--pine); line-height: 1.5; }
+
+  .overlay {
+    position: fixed; inset: 0; background: rgba(35,42,49,0.45); display: none;
+    align-items: center; justify-content: center; padding: 18px; z-index: 50;
+  }
+  .overlay.open { display: flex; }
+  .modal {
+    width: 100%; max-width: 420px; border-radius: 14px; padding: 22px;
+    background: repeating-linear-gradient(#fff, #fff 26px, var(--line-soft) 27px);
+    background-color: #fff;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+    max-height: 90vh; overflow-y: auto;
+  }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .modal-head h2 { font-size: 21px; margin: 0; }
+  .close-btn { background: none; border: none; color: var(--muted); padding: 4px; font-size: 20px; line-height: 1; }
+  .field { margin-bottom: 13px; }
+  .field label { font-size: 12px; font-weight: 600; color: var(--ink-soft); margin-bottom: 5px; display: block; }
+  .field input, .field textarea, .field select {
+    width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px;
+    font-size: 14px; background: var(--paper); color: var(--ink);
+  }
+  .field textarea { resize: vertical; min-height: 56px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .priority-row { display: flex; gap: 8px; }
+  .priority-opt {
+    flex: 1; padding: 8px 0; border-radius: 8px; font-size: 13px; font-weight: 600;
+    border: 1.5px solid var(--line); background: #fff; color: var(--ink-soft);
+  }
+  .priority-opt.selected { color: #fff; }
+  .submit-btn {
+    width: 100%; background: var(--ink); color: #fff; border: none; border-radius: 10px;
+    padding: 12px 0; font-size: 14px; font-weight: 600; display: flex; align-items: center;
+    justify-content: center; gap: 8px; margin-top: 6px;
+  }
+
+  svg.icon { display: inline-block; vertical-align: middle; flex-shrink: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="eyebrow" id="todayLabel"></div>
+      <h1 class="title serif">Bitácora</h1>
+      <p class="subtitle">Tu escritorio de tareas, por materia.</p>
+    </div>
+    <div class="stat-row">
+      <div class="stat-card">
+        <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C7C2B4" stroke-width="2" id="flameIcon"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+        <div><div class="stat-num serif" id="streakNum">0</div><div class="stat-label">racha</div></div>
+      </div>
+      <div class="stat-card">
+        <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C7C2B4" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+        <div><div class="stat-num serif" id="soonNum">0</div><div class="stat-label">vencen pronto</div></div>
+      </div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div>
+      <div class="tabs" id="tabs"></div>
+      <div class="panel" id="panel"></div>
+      <button class="add-btn" id="openFormBtn">
+        <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+        Añadir tarea
+      </button>
+    </div>
+
+    <div class="side">
+      <div class="side-card">
+        <div class="side-head">
+          <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>
+          Próximos 7 días
+        </div>
+        <div class="week-row" id="weekRow"></div>
+      </div>
+
+      <div class="dark-card">
+        <div class="dark-label">Esta semana</div>
+        <div class="dark-num serif" id="weekDoneNum">0</div>
+        <div class="dark-sub">tareas completadas</div>
+      </div>
+
+      <div class="hint-card" id="hintCard"></div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <form class="modal" id="taskForm">
+    <div class="modal-head">
+      <h2 class="serif">Nueva tarea</h2>
+      <button type="button" class="close-btn" id="closeFormBtn">&times;</button>
+    </div>
+    <div class="field">
+      <label>Título</label>
+      <input type="text" id="fTitle" placeholder="Ej. Leer capítulo 5" required />
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>Materia</label>
+        <select id="fSubject"></select>
+      </div>
+      <div class="field">
+        <label>Fecha límite</label>
+        <input type="date" id="fDue" />
+      </div>
+    </div>
+    <div class="field" id="customSubjectField" style="display:none;">
+      <label>Nombre de la materia</label>
+      <input type="text" id="fCustomSubject" placeholder="Ej. Literatura" />
+    </div>
+    <div class="field">
+      <label>Prioridad</label>
+      <div class="priority-row" id="priorityRow"></div>
+    </div>
+    <div class="field">
+      <label>Notas (opcional)</label>
+      <textarea id="fNotes" placeholder="Detalles, páginas, materiales…"></textarea>
+    </div>
+    <button type="submit" class="submit-btn">
+      Guardar tarea
+      <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+    </button>
+  </form>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var FOLDER_COLORS = [
+    { bg: "#3D6E63", light: "#E7EFEC" },
+    { bg: "#C1543C", light: "#F7E9E5" },
+    { bg: "#C99A3C", light: "#F7EFDD" },
+    { bg: "#3F5C76", light: "#E7ECF0" },
+    { bg: "#7A4B6B", light: "#F0E6ED" },
+  ];
+  var PRIORITY = {
+    alta: { label: "Alta", color: "#C1543C" },
+    media: { label: "Media", color: "#C99A3C" },
+    baja: { label: "Baja", color: "#5B8A73" },
+  };
+  var DAY_LETTERS = ["D", "L", "M", "M", "J", "V", "S"];
+  var WEEKDAY_SHORT = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+  var MONTH_SHORT = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+
+  function uid() { return Math.random().toString(36).slice(2, 10); }
+  function todayISO() { var d = new Date(); d.setHours(0,0,0,0); return isoOf(d); }
+  function isoOf(d) {
+    var y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,"0"), day = String(d.getDate()).padStart(2,"0");
+    return y + "-" + m + "-" + day;
+  }
+  function parseISO(iso) {
+    var parts = iso.split("-");
+    return new Date(parseInt(parts[0],10), parseInt(parts[1],10)-1, parseInt(parts[2],10));
+  }
+  function daysFromToday(iso) {
+    var d1 = parseISO(todayISO()), d2 = parseISO(iso);
+    return Math.round((d2 - d1) / 86400000);
+  }
+  function formatDue(iso) {
+    var diff = daysFromToday(iso);
+    if (diff === 0) return "Hoy";
+    if (diff === 1) return "Mañana";
+    if (diff === -1) return "Ayer";
+    if (diff < 0) return "Hace " + Math.abs(diff) + " días";
+    if (diff < 7) return WEEKDAY_SHORT[parseISO(iso).getDay()];
+    var d = parseISO(iso);
+    return d.getDate() + " " + MONTH_SHORT[d.getMonth()];
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function loadLocal(key, fallback) {
+    try {
+      var raw = window.localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) { return fallback; }
+  }
+  function saveLocal(key, value) {
+    try { window.localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+  }
+
+  function sampleTasks() {
+    var t = todayISO();
+    var tm = isoOf(new Date(Date.now() + 86400000));
+    var t2 = isoOf(new Date(Date.now() + 86400000 * 2));
+    var ty = isoOf(new Date(Date.now() - 86400000));
+    return [
+      { id: uid(), title: "Ensayo sobre el Renacimiento", subject: "Historia", due: t, priority: "alta", notes: "3 páginas, citar dos fuentes primarias", done: false },
+      { id: uid(), title: "Problemas 4.1 al 4.9", subject: "Cálculo", due: t, priority: "media", notes: "", done: false },
+      { id: uid(), title: "Leer capítulo 6", subject: "Biología", due: tm, priority: "baja", notes: "Fotosíntesis y respiración celular", done: false },
+      { id: uid(), title: "Laboratorio de química", subject: "Química", due: t2, priority: "media", notes: "Traer bata y gafas", done: false },
+      { id: uid(), title: "Presentación oral", subject: "Historia", due: ty, priority: "alta", notes: "", done: true },
+    ];
+  }
+
+  var STORAGE_TASKS = "bitacora_tasks_v1";
+  var STORAGE_STREAK = "bitacora_streak_v1";
+
+  var state = {
+    tasks: loadLocal(STORAGE_TASKS, null) || sampleTasks(),
+    streak: loadLocal(STORAGE_STREAK, null) || { count: 0, lastDate: null },
+    activeSubject: "Todas",
+  };
+
+  function persist() {
+    saveLocal(STORAGE_TASKS, state.tasks);
+    saveLocal(STORAGE_STREAK, state.streak);
+  }
+
+  function subjects() {
+    var seen = [], out = [];
+    state.tasks.forEach(function (t) {
+      if (seen.indexOf(t.subject) === -1) { seen.push(t.subject); out.push(t.subject); }
+    });
+    return out;
+  }
+  function subjectColor(subject) {
+    var idx = subjects().indexOf(subject);
+    return FOLDER_COLORS[idx % FOLDER_COLORS.length] || FOLDER_COLORS[0];
+  }
+
+  // ---- Render: header stats ----
+  function renderStats() {
+    document.getElementById("todayLabel").textContent =
+      new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
+
+    var soon = state.tasks.filter(function (t) { return !t.done && daysFromToday(t.due) <= 2; }).length;
+    var weekDone = state.tasks.filter(function (t) { return t.done && daysFromToday(t.due) >= -7; }).length;
+
+    document.getElementById("streakNum").textContent = state.streak.count;
+    document.getElementById("soonNum").textContent = soon;
+    document.getElementById("weekDoneNum").textContent = weekDone;
+
+    var flameIcon = document.getElementById("flameIcon");
+    if (state.streak.count > 0) {
+      flameIcon.setAttribute("stroke", "#C1543C");
+      flameIcon.setAttribute("fill", "#C1543C");
+    } else {
+      flameIcon.setAttribute("stroke", "#C7C2B4");
+      flameIcon.setAttribute("fill", "none");
+    }
+
+    var hint = document.getElementById("hintCard");
+    if (soon === 0) {
+      hint.textContent = "Sin urgencias por ahora. Buen momento para adelantar algo.";
+    } else {
+      hint.textContent = "Tienes " + soon + " " + (soon === 1 ? "tarea" : "tareas") + " que " +
+        (soon === 1 ? "vence" : "vencen") + " en los próximos dos días.";
+    }
+  }
+
+  // ---- Render: week strip ----
+  function renderWeek() {
+    var row = document.getElementById("weekRow");
+    row.innerHTML = "";
+    for (var i = 0; i < 7; i++) {
+      var d = new Date();
+      d.setDate(d.getDate() + i);
+      var iso = isoOf(d);
+      var count = state.tasks.filter(function (t) { return t.due === iso && !t.done; }).length;
+      var isToday = iso === todayISO();
+      var col = document.createElement("div");
+      col.className = "week-day";
+      col.innerHTML =
+        '<div class="week-day-label">' + DAY_LETTERS[d.getDay()] + '</div>' +
+        '<div class="week-day-num' + (isToday ? " today" : "") + '">' + d.getDate() + '</div>' +
+        (count > 0 ? '<div class="dot"></div>' : '');
+      row.appendChild(col);
+    }
+  }
+
+  // ---- Render: tabs ----
+  function renderTabs() {
+    var tabs = document.getElementById("tabs");
+    tabs.innerHTML = "";
+    var all = ["Todas"].concat(subjects());
+    all.forEach(function (s) {
+      var isActive = state.activeSubject === s;
+      var color = s === "Todas" ? { bg: "#232A31", light: "#EDEAE0" } : subjectColor(s);
+      var btn = document.createElement("button");
+      btn.className = "tab" + (isActive ? " active" : "");
+      btn.textContent = s;
+      btn.style.background = isActive ? color.bg : color.light;
+      btn.style.color = isActive ? "#fff" : "#5B6570";
+      btn.addEventListener("click", function () {
+        state.activeSubject = s;
+        renderAll();
+      });
+      tabs.appendChild(btn);
+    });
+  }
+
+  // ---- Render: task list ----
+  function renderPanel() {
+    var panel = document.getElementById("panel");
+    var list = state.activeSubject === "Todas" ? state.tasks.slice() : state.tasks.filter(function (t) { return t.subject === state.activeSubject; });
+    list.sort(function (a, b) {
+      if (a.done !== b.done) return a.done ? 1 : -1;
+      return parseISO(a.due) - parseISO(b.due);
+    });
+
+    if (list.length === 0) {
+      panel.innerHTML = '<div class="empty">No hay tareas aquí todavía. Añade la primera.</div>';
+      return;
+    }
+
+    panel.innerHTML = "";
+    list.forEach(function (t) {
+      var color = subjectColor(t.subject);
+      var overdue = !t.done && daysFromToday(t.due) < 0;
+      var pr = PRIORITY[t.priority] || PRIORITY.media;
+
+      var card = document.createElement("div");
+      card.className = "task" + (t.done ? " done" : "");
+      card.style.borderLeft = "4px solid " + color.bg;
+
+      card.innerHTML =
+        '<button class="checkbox' + (t.done ? " checked" : "") + '" data-action="toggle" data-id="' + t.id + '">' + (t.done ? "✓" : "") + '</button>' +
+        '<div class="task-body">' +
+          '<div class="task-title-row">' +
+            '<span class="task-title' + (t.done ? " done" : "") + '">' + esc(t.title) + '</span>' +
+            '<span class="subject-chip mono" style="background:' + color.light + ';color:' + color.bg + '">' + esc(t.subject) + '</span>' +
+          '</div>' +
+          (t.notes ? '<p class="task-notes">' + esc(t.notes) + '</p>' : '') +
+          '<div class="task-meta">' +
+            '<span class="due-badge mono' + (overdue ? " overdue" : "") + '">' + (overdue ? "⚠ " : "") + formatDue(t.due) + '</span>' +
+            '<span class="priority-badge" style="color:' + pr.color + '">● ' + pr.label + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<button class="del-btn" data-action="delete" data-id="' + t.id + '">' +
+          '<svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6h16zM10 11v6M14 11v6"/></svg>' +
+        '</button>';
+
+      panel.appendChild(card);
+    });
+  }
+
+  function renderAll() {
+    renderStats();
+    renderWeek();
+    renderTabs();
+    renderPanel();
+  }
+
+  // ---- Actions ----
+  function toggleDone(id) {
+    var task = state.tasks.find(function (t) { return t.id === id; });
+    if (!task) return;
+    var willBeDone = !task.done;
+    task.done = !task.done;
+
+    if (willBeDone) {
+      var today = todayISO();
+      if (state.streak.lastDate !== today) {
+        var wasYesterday = state.streak.lastDate && daysFromToday(state.streak.lastDate) === -1;
+        state.streak.count = (wasYesterday || !state.streak.lastDate) ? state.streak.count + 1 : 1;
+        state.streak.lastDate = today;
+      }
+    }
+    persist();
+    renderAll();
+
+    if (willBeDone) {
+      requestAnimationFrame(function () {
+        var checkbox = document.querySelector('.checkbox[data-id="' + id + '"]');
+        if (checkbox) {
+          var card = checkbox.closest(".task");
+          var stamp = document.createElement("div");
+          stamp.className = "stamp mono";
+          stamp.textContent = "HECHO";
+          card.appendChild(stamp);
+          setTimeout(function () { if (stamp.parentNode) stamp.parentNode.removeChild(stamp); }, 700);
+        }
+      });
+    }
+  }
+
+  function deleteTask(id) {
+    state.tasks = state.tasks.filter(function (t) { return t.id !== id; });
+    persist();
+    renderAll();
+  }
+
+  document.addEventListener("click", function (e) {
+    var toggleBtn = e.target.closest('[data-action="toggle"]');
+    if (toggleBtn) { toggleDone(toggleBtn.getAttribute("data-id")); return; }
+    var delBtn = e.target.closest('[data-action="delete"]');
+    if (delBtn) { deleteTask(delBtn.getAttribute("data-id")); return; }
+  });
+
+  // ---- Form / modal ----
+  var overlay = document.getElementById("overlay");
+  var form = document.getElementById("taskForm");
+  var selectedPriority = "media";
+
+  function renderPriorityOptions() {
+    var row = document.getElementById("priorityRow");
+    row.innerHTML = "";
+    Object.keys(PRIORITY).forEach(function (key) {
+      var p = PRIORITY[key];
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "priority-opt" + (selectedPriority === key ? " selected" : "");
+      btn.textContent = p.label;
+      if (selectedPriority === key) {
+        btn.style.background = p.color;
+        btn.style.borderColor = p.color;
+      } else {
+        btn.style.background = "#fff";
+        btn.style.borderColor = "#E4E0D5";
+      }
+      btn.addEventListener("click", function () {
+        selectedPriority = key;
+        renderPriorityOptions();
+      });
+      row.appendChild(btn);
+    });
+  }
+
+  function populateSubjectSelect() {
+    var sel = document.getElementById("fSubject");
+    sel.innerHTML = "";
+    subjects().forEach(function (s) {
+      var opt = document.createElement("option");
+      opt.value = s; opt.textContent = s;
+      sel.appendChild(opt);
+    });
+    var newOpt = document.createElement("option");
+    newOpt.value = "__new__"; newOpt.textContent = "+ Nueva materia";
+    sel.appendChild(newOpt);
+  }
+
+  function openForm() {
+    populateSubjectSelect();
+    selectedPriority = "media";
+    renderPriorityOptions();
+    document.getElementById("fTitle").value = "";
+    document.getElementById("fDue").value = todayISO();
+    document.getElementById("fCustomSubject").value = "";
+    document.getElementById("customSubjectField").style.display = "none";
+    overlay.classList.add("open");
+    setTimeout(function () { document.getElementById("fTitle").focus(); }, 50);
+  }
+  function closeForm() { overlay.classList.remove("open"); }
+
+  document.getElementById("openFormBtn").addEventListener("click", openForm);
+  document.getElementById("closeFormBtn").addEventListener("click", closeForm);
+  overlay.addEventListener("click", function (e) { if (e.target === overlay) closeForm(); });
+  document.getElementById("fSubject").addEventListener("change", function (e) {
+    document.getElementById("customSubjectField").style.display = e.target.value === "__new__" ? "block" : "none";
+  });
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var title = document.getElementById("fTitle").value.trim();
+    var subjectSel = document.getElementById("fSubject").value;
+    var customSubject = document.getElementById("fCustomSubject").value.trim();
+    var finalSubject = subjectSel === "__new__" ? customSubject : subjectSel;
+    var due = document.getElementById("fDue").value || todayISO();
+    var notes = document.getElementById("fNotes").value.trim();
+
+    if (!title || !finalSubject) return;
+
+    state.tasks.push({ id: uid(), title: title, subject: finalSubject, due: due, priority: selectedPriority, notes: notes, done: false });
+    persist();
+    closeForm();
+    renderAll();
+  });
+
+  // ---- Init ----
+  renderAll();
+})();
+</script>
+</body>
+</html>
